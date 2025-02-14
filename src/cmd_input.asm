@@ -79,8 +79,7 @@ DO_INPUT:
     jr nc, .di_digits_done
 
     sub '0'
-    ld c, a
-    ld b, 0
+    ld (SCR_TMP), a      ; Save digit across accumulator math
 
     inc hl
     push hl
@@ -115,6 +114,9 @@ DO_INPUT:
     ex de, hl
 
     ; Add digit:
+    ld a, (SCR_TMP)
+    ld c, a
+    ld b, 0
     add hl, bc
     jr nc, .di_no_carry
     inc de

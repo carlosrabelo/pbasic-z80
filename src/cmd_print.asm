@@ -28,10 +28,27 @@ DO_PRINT:
 
     ; Arithmetic / variable expression
     push bc
+    ld hl, (MEM_TOKEN_PTR)
+    ld (SCR_PTR), hl
     call EVAL_EXPR
+    push de
+    push hl
+    ld hl, (MEM_TOKEN_PTR)
+    ld de, (SCR_PTR)
+    or a
+    sbc hl, de
+    jr z, .dp_bad_expr
+    pop hl
+    pop de
     call PRINT_NUMBER
     pop bc
     jp .dp_loop
+
+.dp_bad_expr:
+    pop hl
+    pop de
+    pop bc
+    jp REPL_SYNTAX_ERROR
 
 .dp_semicolon:
     inc hl
@@ -49,7 +66,7 @@ DO_PRINT:
     call OUTCHAR
     djnz .dp_spaces
     pop bc
-    ld c, 1
+    ld c, 0
     jp .dp_loop
 
 .dp_string:

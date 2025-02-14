@@ -75,19 +75,22 @@ EVAL_FACTOR:
     ld (MEM_TOKEN_PTR), hl
     ld a, (hl)
     cp 0x28
-    jr nz, .ef_rnd_noparen
+    jr nz, .ef_rnd_factor
     inc hl
     ld (MEM_TOKEN_PTR), hl
-.ef_rnd_noparen:
     call EVAL_EXPR
     push hl
     ld hl, (MEM_TOKEN_PTR)
     ld a, (hl)
     cp 0x29
-    jr nz, .ef_rnd_close_done
+    jr nz, .ef_rnd_have_arg
     inc hl
     ld (MEM_TOKEN_PTR), hl
-.ef_rnd_close_done:
+    jr .ef_rnd_have_arg
+.ef_rnd_factor:
+    call EVAL_FACTOR
+    push hl
+.ef_rnd_have_arg:
     pop de
     ld a, d
     or e
@@ -107,20 +110,24 @@ EVAL_FACTOR:
     ld (MEM_TOKEN_PTR), hl
     ld a, (hl)
     cp 0x28
-    jr nz, .ef_abs_noparen
+    jr nz, .ef_abs_factor
     inc hl
     ld (MEM_TOKEN_PTR), hl
-.ef_abs_noparen:
     call EVAL_EXPR
     push de
     push hl
     ld hl, (MEM_TOKEN_PTR)
     ld a, (hl)
     cp 0x29
-    jr nz, .ef_abs_close_done
+    jr nz, .ef_abs_have_arg
     inc hl
     ld (MEM_TOKEN_PTR), hl
-.ef_abs_close_done:
+    jr .ef_abs_have_arg
+.ef_abs_factor:
+    call EVAL_FACTOR
+    push de
+    push hl
+.ef_abs_have_arg:
     pop hl
     pop de
     jp ABS

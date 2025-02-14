@@ -33,6 +33,9 @@ RUN_NEXT:
     jr z, .rn_no_break
     xor a
     ld (MEM_RUN_FLAG), a
+    ld (MEM_GOSUB_SP), a
+    ld hl, 0
+    ld (MEM_LINE_PTR), hl
     jp REPL
 
 .rn_no_break:
@@ -44,9 +47,16 @@ RUN_NEXT:
     or e
     jp z, RUN_END
 
+    ; Stop before stepping onto the sentinel node (its next pointer word is zero)
+    ld h, d
+    ld l, e
+    ld a, (hl)
+    inc hl
+    or (hl)
+    jp z, RUN_END
+
     ld (MEM_LINE_PTR), de
-    ex de, hl
-    ld de, 4
+    ld de, 3
     add hl, de
     ld (MEM_TOKEN_PTR), hl
 
@@ -55,4 +65,7 @@ RUN_NEXT:
 RUN_END:
     xor a
     ld (MEM_RUN_FLAG), a
+    ld (MEM_GOSUB_SP), a
+    ld hl, 0
+    ld (MEM_LINE_PTR), hl
     jp REPL

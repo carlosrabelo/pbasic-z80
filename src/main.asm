@@ -15,6 +15,9 @@ main:
     ; 3. Initial execution mode (REPL mode = 0)
     xor a
     ld (MEM_RUN_FLAG), a
+    ld (MEM_GOSUB_SP), a
+    ld hl, 0
+    ld (MEM_LINE_PTR), hl
 
     ; 4. Default PRNG seed (12345)
     ld hl, 12345

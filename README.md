@@ -13,6 +13,10 @@ Integer BASIC interpreter for the Z80 microprocessor.
 - Efficient linked-list program memory manager with dynamic line insertion and deletion
 - Headless execution and verification support via the Mojave Z80 emulator
 
+## Overview
+
+PBasic Z80 is a self-contained integer BASIC interpreter written in Z80 assembly for the Mojave Z80 emulator. It combines a line-numbered program editor, a tokenizing compiler with detokenizer, a recursive-descent expression evaluator, and an interactive REPL inside a fixed 64 KiB memory map.
+
 ## Prerequisites
 
 - **z80asm** — required to assemble the source files; install via `apt install z80asm` or your package manager
@@ -49,7 +53,7 @@ mojave --machine z80 --load-bin bin/pbasic.bin
 Execute BASIC source programs via standard input:
 
 ```bash
-mojave --machine z80 --load-bin bin/pbasic.bin < demos/01_banner.bas
+mojave --machine z80 --load-bin bin/pbasic.bin < demos/01_hello.bas
 mojave --machine z80 --load-bin bin/pbasic.bin < demos/02_math.bas
 mojave --machine z80 --load-bin bin/pbasic.bin < demos/03_guess.bas
 ```

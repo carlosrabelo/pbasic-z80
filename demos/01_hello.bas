@@ -7,3 +7,4 @@
 70 PRINT "Done counting!"
 80 END
 RUN
+EXIT

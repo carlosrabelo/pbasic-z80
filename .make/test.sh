@@ -73,19 +73,57 @@ echo "Public symbol verification passed (${#MANDATORY_SYMBOLS[@]} symbols checke
 ./.make/build.sh
 echo "Build succeeded."
 
-# 4. Mojave test if demos/99_test.bas exists
-if [[ -f demos/99_test.bas ]] && command -v mojave >/dev/null 2>&1; then
-    echo "Running simulator regression test..."
-    OUTPUT=$(mojave --machine z80 --load-bin bin/pbasic.bin < demos/99_test.bas 2>&1 || true)
-    
-    for expected in "--- TEST COMPLETE ---" "IN SUBROUTINE!" "ABS OF -15 IS: 15" "NEG FIFTEEN IS: -15"; do
-        if ! echo "$OUTPUT" | grep -q -- "$expected"; then
-            echo "Regression test failed: '$expected' not found in simulator output" >&2
-            echo "$OUTPUT"
+# 4. Simulator tests when a Mojave CLI is available
+SIM=""
+if command -v mojave >/dev/null 2>&1; then
+    SIM="mojave"
+elif command -v mojave-tty >/dev/null 2>&1; then
+    SIM="mojave-tty"
+fi
+
+run_demo_test() {
+    local file="$1"
+    shift
+    local output
+    output=$("$SIM" --machine z80 --load-bin bin/pbasic.bin < "$file" 2>&1 || true)
+    for expected in "$@"; do
+        if ! echo "$output" | grep -q -- "$expected"; then
+            echo "Regression test failed for $file: '$expected' not found in simulator output" >&2
+            echo "$output"
             exit 1
         fi
     done
-    echo "Regression test passed."
+    echo "Regression test passed for $file."
+}
+
+if [[ -n "$SIM" ]]; then
+    if [[ -f demos/99_test.bas ]]; then
+        echo "Running simulator regression test..."
+        run_demo_test demos/99_test.bas \
+            "--- TEST COMPLETE ---" \
+            "IN SUBROUTINE!" \
+            "ABS OF -15 IS: 15" \
+            "NEG FIFTEEN IS: -15" \
+            "INPUT VALUE: 42"
+    fi
+
+    if [[ -f demos/01_hello.bas ]]; then
+        echo "Running hello demo regression test..."
+        run_demo_test demos/01_hello.bas \
+            "HELLO FROM PBASIC Z80!" \
+            "COUNT: 5" \
+            "DONE COUNTING!"
+    fi
+
+    if [[ -f demos/02_math.bas ]]; then
+        echo "Running math demo regression test..."
+        run_demo_test demos/02_math.bas \
+            "A = 1000, B = 250" \
+            "A + B = 1250" \
+            "100 / 7 = 14" \
+            "100 % 7 = 2" \
+            "32-BIT SUM (50000 + 50000): 100000"
+    fi
 fi
 
 echo "All checks passed."

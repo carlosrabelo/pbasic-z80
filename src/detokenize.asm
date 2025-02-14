@@ -8,6 +8,8 @@ PRINT_TOKENS:
     push de
     push hl
 
+    ld c, 1               ; C = previous output ended with space (line start)
+
 .dtok_loop:
     ld a, (hl)
     inc hl
@@ -27,6 +29,7 @@ PRINT_TOKENS:
     ld de, 0
     call PRINT_NUMBER
     pop hl
+    ld c, 0
     jp .dtok_loop
 
 .dtok_not_num:
@@ -47,6 +50,7 @@ PRINT_TOKENS:
 .dtok_str_done:
     ld a, '"'
     call OUTCHAR
+    ld c, 0
     jp .dtok_loop
 
 .dtok_not_str:
@@ -55,6 +59,26 @@ PRINT_TOKENS:
     jr c, .dtok_not_kw
     cp TOK_THEN + 1
     jr nc, .dtok_not_kw
+    ; Separate keyword from preceding token when needed
+    push af
+    ld a, c
+    or a
+    jr nz, .dtok_kw_separated
+    ld a, ' '
+    call OUTCHAR
+.dtok_kw_separated:
+    pop af
+    ; Keywords with a trailing space in PKW_TABLE: LET..INPUT and THEN
+    cp TOK_INPUT + 1
+    jr c, .dtok_kw_trailing_space
+    cp TOK_THEN
+    jr nz, .dtok_kw_no_trailing_space
+.dtok_kw_trailing_space:
+    ld c, 1
+    jr .dtok_kw_print
+.dtok_kw_no_trailing_space:
+    ld c, 0
+.dtok_kw_print:
     sub TOK_LET
     push hl
     call PRINT_KW
@@ -71,6 +95,7 @@ PRINT_TOKENS:
     push hl
     call PRINT_FN
     pop hl
+    ld c, 0
     jp .dtok_loop
 
 .dtok_not_fn:
@@ -83,6 +108,7 @@ PRINT_TOKENS:
     push hl
     call PRINT_REL
     pop hl
+    ld c, 1
     jp .dtok_loop
 
 .dtok_not_rel:
@@ -94,11 +120,16 @@ PRINT_TOKENS:
     sub TOK_VAR_BASE
     add a, 'A'
     call OUTCHAR
+    ld c, 0
     jp .dtok_loop
 
 .dtok_not_var:
     ; 7. Other bytes emitted directly
     call OUTCHAR
+    ld c, 0
+    cp ' '
+    jp nz, .dtok_loop
+    ld c, 1
     jp .dtok_loop
 
 .dtok_end:
@@ -152,7 +183,7 @@ PKW_TABLE:
     defm "RUN\0"
     defm "NEW\0"
     defm "EXIT\0"
-    defm "REM \0"
+    defm "REM\0"
     defm "THEN \0"
 
 PFN_TABLE:

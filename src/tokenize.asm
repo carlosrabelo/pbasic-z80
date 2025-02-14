@@ -2,8 +2,39 @@
 ; PBasic Z80 - Bytecode Tokenizer Engine
 ; ============================================================================
 
+TOKEN_BUF_MAX:  equ MEM_TOKEN_BUF + 159
+
+TOK_ROOM:
+    ; Input: B = number of bytes about to be emitted
+    ; Output: A = 1 if SCR_PTR2 + B <= TOKEN_BUF_MAX, A = 0 otherwise
+    ; Preserves BC, DE, HL
+    push hl
+    push de
+    ld hl, (SCR_PTR2)
+    ld e, b
+    ld d, 0
+    add hl, de
+    ld de, TOKEN_BUF_MAX
+    ld a, h
+    cp d
+    jr c, .tr_ok
+    jr nz, .tr_full
+    ld a, l
+    cp e
+    jr c, .tr_ok
+    jr z, .tr_ok
+.tr_full:
+    xor a
+    pop de
+    pop hl
+    ret
+.tr_ok:
+    ld a, 1
+    pop de
+    pop hl
+    ret
+
 TOKENIZE:
-    push af
     push bc
     push de
     push hl
@@ -33,32 +64,43 @@ TOKENIZE:
     or a
     jr z, .tok_check_string
 
-    ; Keyword matched! Token in A
-    ld b, a
+    ; Keyword matched! Token in A (saved in C across capacity check)
+    ld c, a
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
+    ld a, c
     ld de, (SCR_PTR2)
     ld (de), a
     inc de
     ld (SCR_PTR2), de
 
     ; Check if REM (0x8C)
-    ld a, b
+    ld a, c
     cp TOK_REM
     jp nz, .tok_loop
 
     ; REM: copy all remaining characters until 0x00
     ld hl, (SCR_PTR)
-    ld de, (SCR_PTR2)
 .tok_rem_copy:
     ld a, (hl)
     or a
     jr z, .tok_rem_done
+    push af
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow_pop
+    pop af
+    ld de, (SCR_PTR2)
     ld (de), a
-    inc hl
     inc de
+    ld (SCR_PTR2), de
+    inc hl
     jr .tok_rem_copy
 .tok_rem_done:
     ld (SCR_PTR), hl
-    ld (SCR_PTR2), de
     jp .tok_end
 
 .tok_check_string:
@@ -68,12 +110,19 @@ TOKENIZE:
     cp '"'
     jr nz, .tok_check_digit
 
+    ; Reserve room for opening quote token
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
+
     ; Advance past opening quote
     inc hl
     ld de, (SCR_PTR2)
     ld a, TOK_STRING      ; 0xC1
     ld (de), a
     inc de
+    ld (SCR_PTR2), de
 
 .tok_str_loop:
     ld a, (hl)
@@ -81,19 +130,32 @@ TOKENIZE:
     jr z, .tok_str_close
     cp '"'
     jr z, .tok_str_quote
+    push af
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow_pop
+    pop af
+    ld de, (SCR_PTR2)
     ld (de), a
-    inc hl
     inc de
+    ld (SCR_PTR2), de
+    inc hl
     jr .tok_str_loop
 
 .tok_str_quote:
     inc hl                ; Advance past closing quote
 .tok_str_close:
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
+    ld de, (SCR_PTR2)
     ld a, TOK_STRING      ; 0xC1
     ld (de), a
     inc de
-    ld (SCR_PTR), hl
     ld (SCR_PTR2), de
+    ld (SCR_PTR), hl
     jp .tok_loop
 
 .tok_check_digit:
@@ -105,6 +167,8 @@ TOKENIZE:
     cp '9' + 1
     jr nc, .tok_check_relop
     call PARSE_NUMBER
+    or a
+    jp z, .tok_overflow
     jp .tok_loop
 
 .tok_check_relop:
@@ -126,11 +190,15 @@ TOKENIZE:
     jr z, .tok_relop_lte
     ; Standalone '<'
     dec hl
-    jr .tok_fallback
+    jp .tok_fallback
 
 .tok_relop_neq:
     inc hl
     ld (SCR_PTR), hl
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
     ld de, (SCR_PTR2)
     ld a, TOK_NEQ         ; 0xB0
     ld (de), a
@@ -141,6 +209,10 @@ TOKENIZE:
 .tok_relop_lte:
     inc hl
     ld (SCR_PTR), hl
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
     ld de, (SCR_PTR2)
     ld a, TOK_LTE         ; 0xB1
     ld (de), a
@@ -155,11 +227,15 @@ TOKENIZE:
     jr z, .tok_relop_gte
     ; Standalone '>'
     dec hl
-    jr .tok_fallback
+    jp .tok_fallback
 
 .tok_relop_gte:
     inc hl
     ld (SCR_PTR), hl
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow
     ld de, (SCR_PTR2)
     ld a, TOK_GTE         ; 0xB2
     ld (de), a
@@ -179,6 +255,12 @@ TOKENIZE:
     ; Single-letter variable: 0xD0 + (A - 'A')
     sub 'A'
     add a, TOK_VAR_BASE
+    push af
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow_pop
+    pop af
     ld de, (SCR_PTR2)
     ld (de), a
     inc de
@@ -190,8 +272,14 @@ TOKENIZE:
 .tok_fallback:
     ; 7. Punctuation and standalone operators emitted verbatim
     ld hl, (SCR_PTR)
-    ld de, (SCR_PTR2)
     ld a, (hl)
+    push af
+    ld b, 1
+    call TOK_ROOM
+    or a
+    jp z, .tok_overflow_pop
+    pop af
+    ld de, (SCR_PTR2)
     ld (de), a
     inc de
     ld (SCR_PTR2), de
@@ -207,7 +295,16 @@ TOKENIZE:
     pop hl
     pop de
     pop bc
+    ld a, 1
+    ret
+
+.tok_overflow_pop:
     pop af
+.tok_overflow:
+    pop hl
+    pop de
+    pop bc
+    xor a
     ret
 
 ; ============================================================================
@@ -219,6 +316,12 @@ PARSE_NUMBER:
     push de
     push hl
     push ix
+
+    ; Reserve TOK_NUMBER plus its two value bytes
+    ld b, 3
+    call TOK_ROOM
+    or a
+    jr z, .pn_no_room
 
     ; 1. Emit TOK_NUMBER (0xC0)
     ld de, (SCR_PTR2)
@@ -273,6 +376,15 @@ PARSE_NUMBER:
     pop hl
     pop de
     pop bc
+    ld a, 1
+    ret
+
+.pn_no_room:
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    xor a
     ret
 
 ; ============================================================================

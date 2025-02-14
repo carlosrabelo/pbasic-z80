@@ -7,6 +7,9 @@ REPL_SYNTAX_ERROR:
     call PRINT_STR
     xor a
     ld (MEM_RUN_FLAG), a
+    ld (MEM_GOSUB_SP), a
+    ld hl, 0
+    ld (MEM_LINE_PTR), hl
     jp REPL
 
 REPL_DISPATCH:

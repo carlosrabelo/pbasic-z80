@@ -24,8 +24,14 @@ DO_GOSUB:
     call EVAL_EXPR
     call LINE_FIND
     or a
-    jp z, REPL_SYNTAX_ERROR
+    jr nz, .dg_target_ok
 
+    ; Roll back the frame pushed before target lookup failed
+    ld hl, MEM_GOSUB_SP
+    dec (hl)
+    jp REPL_SYNTAX_ERROR
+
+.dg_target_ok:
     ld a, 1
     ld (MEM_RUN_FLAG), a
     ld (MEM_LINE_PTR), de

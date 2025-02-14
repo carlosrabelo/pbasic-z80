@@ -17,6 +17,8 @@ REPL:
 
     ; 4. Tokenize input line into MEM_TOKEN_BUF
     call TOKENIZE
+    or a
+    jp z, REPL_SYNTAX_ERROR
 
     ; 5. Initialize MEM_TOKEN_PTR to MEM_TOKEN_BUF
     ld hl, MEM_TOKEN_BUF
